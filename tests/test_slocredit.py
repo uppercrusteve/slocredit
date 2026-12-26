@@ -31,7 +31,9 @@ class SLOCreditTest(unittest.TestCase):
         self.assertFalse(r["exhausted"])
         self.assertTrue(r["slo_met"])
         self.assertEqual(r["status"], "HEALTHY")
-        self.assertAlmostEqual(r["hours_to_exhaustion_at_current_rate"], 2391.12, places=1)
+        self.assertAlmostEqual(
+            r["hours_to_exhaustion_at_current_rate"], 2391.12, places=1
+        )
         self.assertEqual(r["inputs"]["unit"], "events")
         self.assertTrue(r["assumptions"])
         text = sc.format_budget(r)
@@ -96,9 +98,17 @@ class SLOCreditTest(unittest.TestCase):
 
     def test_budget_input_validation(self):
         cases = [
-            (0, 30, 1, 1), (100, 30, 1, 1), (-1, 30, 1, 1), (99.9, 0, 1, 1), (99.9, -5, 1, 1),
-            (99.9, 30, -1, 10), (99.9, 30, 11, 10), (99.9, 30, 0, 0), (99.9, 30, float("nan"), 10),
-            (99.9, 30, float("inf"), 10), (99.9, float("nan"), 1, 10),
+            (0, 30, 1, 1),
+            (100, 30, 1, 1),
+            (-1, 30, 1, 1),
+            (99.9, 0, 1, 1),
+            (99.9, -5, 1, 1),
+            (99.9, 30, -1, 10),
+            (99.9, 30, 11, 10),
+            (99.9, 30, 0, 0),
+            (99.9, 30, float("nan"), 10),
+            (99.9, 30, float("inf"), 10),
+            (99.9, float("nan"), 1, 10),
         ]
         for args in cases:
             with self.assertRaises(sc.InputError, msg=args):
@@ -115,21 +125,39 @@ class SLOCreditTest(unittest.TestCase):
         self.assertAlmostEqual(r["budget_fraction_pct"], 0.1, places=12)
         self.assertAlmostEqual(r["allowed_bad_time_minutes"], 43.2, places=6)
         self.assertEqual(r["window_hours"], 720.0)
-        self.assertEqual([a["name"] for a in r["alerts"]], ["fast_burn", "medium_burn", "slow_burn"])
+        self.assertEqual(
+            [a["name"] for a in r["alerts"]], ["fast_burn", "medium_burn", "slow_burn"]
+        )
         self.assertEqual([a["burn_rate"] for a in r["alerts"]], [14.4, 6.0, 1.0])
-        self.assertEqual([a["severity"] for a in r["alerts"]], ["PAGE", "PAGE", "TICKET"])
+        self.assertEqual(
+            [a["severity"] for a in r["alerts"]], ["PAGE", "PAGE", "TICKET"]
+        )
         fast, mid, slow = r["alerts"]
         self.assertAlmostEqual(fast["error_ratio_threshold"], 0.0144, places=12)
         self.assertAlmostEqual(fast["error_ratio_threshold_pct"], 1.44, places=9)
-        self.assertAlmostEqual(fast["budget_consumed_pct_if_sustained_for_long_window"], 2.0, places=9)
-        self.assertAlmostEqual(fast["time_to_exhaust_full_budget_hours"], 50.0, places=6)
-        self.assertEqual((fast["long_window_hours"], fast["short_window_hours"]), (1.0, 5.0 / 60.0))
-        self.assertAlmostEqual(mid["budget_consumed_pct_if_sustained_for_long_window"], 5.0)
+        self.assertAlmostEqual(
+            fast["budget_consumed_pct_if_sustained_for_long_window"], 2.0, places=9
+        )
+        self.assertAlmostEqual(
+            fast["time_to_exhaust_full_budget_hours"], 50.0, places=6
+        )
+        self.assertEqual(
+            (fast["long_window_hours"], fast["short_window_hours"]), (1.0, 5.0 / 60.0)
+        )
+        self.assertAlmostEqual(
+            mid["budget_consumed_pct_if_sustained_for_long_window"], 5.0
+        )
         self.assertAlmostEqual(mid["time_to_exhaust_full_budget_hours"], 120.0)
-        self.assertEqual((mid["long_window_hours"], mid["short_window_hours"]), (6.0, 0.5))
-        self.assertAlmostEqual(slow["budget_consumed_pct_if_sustained_for_long_window"], 10.0)
+        self.assertEqual(
+            (mid["long_window_hours"], mid["short_window_hours"]), (6.0, 0.5)
+        )
+        self.assertAlmostEqual(
+            slow["budget_consumed_pct_if_sustained_for_long_window"], 10.0
+        )
         self.assertAlmostEqual(slow["time_to_exhaust_full_budget_hours"], 720.0)
-        self.assertEqual((slow["long_window_hours"], slow["short_window_hours"]), (72.0, 6.0))
+        self.assertEqual(
+            (slow["long_window_hours"], slow["short_window_hours"]), (72.0, 6.0)
+        )
         text = sc.format_burn(r)
         self.assertIn("fast_burn", text)
         self.assertIn("14.4x", text)
@@ -141,26 +169,63 @@ class SLOCreditTest(unittest.TestCase):
     def test_burn_plan_window_scaling(self):
         r = sc.burn_plan(99.95, 28)
         self.assertAlmostEqual(r["budget_fraction"], 0.0005)
-        self.assertAlmostEqual(r["allowed_bad_time_minutes"], 28 * 24 * 60 * 0.0005, places=6)
+        self.assertAlmostEqual(
+            r["allowed_bad_time_minutes"], 28 * 24 * 60 * 0.0005, places=6
+        )
         f = r["alerts"][0]
         self.assertAlmostEqual(f["error_ratio_threshold_pct"], 0.72, places=9)
-        self.assertAlmostEqual(f["budget_consumed_pct_if_sustained_for_long_window"], 14.4 * 1 / (28 * 24) * 100, places=9)
-        self.assertAlmostEqual(f["time_to_exhaust_full_budget_hours"], 28 * 24 / 14.4, places=6)
+        self.assertAlmostEqual(
+            f["budget_consumed_pct_if_sustained_for_long_window"],
+            14.4 * 1 / (28 * 24) * 100,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            f["time_to_exhaust_full_budget_hours"], 28 * 24 / 14.4, places=6
+        )
         r7 = sc.burn_plan(99.0, 7)
         self.assertAlmostEqual(r7["allowed_bad_time_minutes"], 100.8, places=6)
-        self.assertAlmostEqual(r7["alerts"][0]["error_ratio_threshold_pct"], 14.4, places=9)
-        self.assertAlmostEqual(r7["alerts"][0]["budget_consumed_pct_if_sustained_for_long_window"], 14.4 * 1 / 168 * 100, places=9)
-        self.assertAlmostEqual(r7["alerts"][1]["budget_consumed_pct_if_sustained_for_long_window"], 6 * 6 / 168 * 100, places=9)
+        self.assertAlmostEqual(
+            r7["alerts"][0]["error_ratio_threshold_pct"], 14.4, places=9
+        )
+        self.assertAlmostEqual(
+            r7["alerts"][0]["budget_consumed_pct_if_sustained_for_long_window"],
+            14.4 * 1 / 168 * 100,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            r7["alerts"][1]["budget_consumed_pct_if_sustained_for_long_window"],
+            6 * 6 / 168 * 100,
+            places=9,
+        )
 
     def test_burn_plan_validation(self):
-        for target, window in ((0, 30), (100, 30), (-1, 30), (99.9, 0), (99.9, -1), (float("nan"), 30), (99.9, float("inf"))):
+        for target, window in (
+            (0, 30),
+            (100, 30),
+            (-1, 30),
+            (99.9, 0),
+            (99.9, -1),
+            (float("nan"), 30),
+            (99.9, float("inf")),
+        ):
             with self.assertRaises(sc.InputError, msg=(target, window)):
                 sc.burn_plan(target, window)
         with self.assertRaises(sc.InputError):
             sc.burn_plan(99.9, 30, unit="")
 
     def test_cli_budget_json_and_human(self):
-        argv = ["budget", "--target", "99.9", "--window", "30", "--good", "43200", "--total", "43210", "--json"]
+        argv = [
+            "budget",
+            "--target",
+            "99.9",
+            "--window",
+            "30",
+            "--good",
+            "43200",
+            "--total",
+            "43210",
+            "--json",
+        ]
         code, out, err = run_cli(argv)
         self.assertEqual(code, 0, err)
         data = json.loads(out)
@@ -168,17 +233,33 @@ class SLOCreditTest(unittest.TestCase):
         self.assertAlmostEqual(data["burn_rate"], 0.231428, places=5)
         # 确定性
         self.assertEqual(out, run_cli(argv)[1])
-        code2, human, _ = run_cli(["budget", "--target", "99.9", "--good", "43200", "--total", "43210", "--unit", "requests"])
+        code2, human, _ = run_cli(
+            [
+                "budget",
+                "--target",
+                "99.9",
+                "--good",
+                "43200",
+                "--total",
+                "43210",
+                "--unit",
+                "requests",
+            ]
+        )
         self.assertEqual(code2, 0)
         self.assertIn("HEALTHY", human)
         self.assertIn("requests", human)
         self.assertIn("边界:", human)
-        code3, exhausted, _ = run_cli(["budget", "--target", "99.9", "--good", "99890", "--total", "100000"])
+        code3, exhausted, _ = run_cli(
+            ["budget", "--target", "99.9", "--good", "99890", "--total", "100000"]
+        )
         self.assertEqual(code3, 0)  # 计算成功；状态在报告字段中
         self.assertIn("EXHAUSTED", exhausted)
 
     def test_cli_burn_json_and_human(self):
-        code, out, err = run_cli(["burn", "--target", "99.9", "--window", "30", "--json"])
+        code, out, err = run_cli(
+            ["burn", "--target", "99.9", "--window", "30", "--json"]
+        )
         self.assertEqual(code, 0, err)
         data = json.loads(out)
         self.assertEqual(data["command"], "burn")
@@ -194,7 +275,17 @@ class SLOCreditTest(unittest.TestCase):
         cases = [
             ["budget", "--target", "99.9", "--good", "11", "--total", "10"],
             ["budget", "--target", "100", "--good", "1", "--total", "10"],
-            ["budget", "--target", "99.9", "--window", "0", "--good", "1", "--total", "10"],
+            [
+                "budget",
+                "--target",
+                "99.9",
+                "--window",
+                "0",
+                "--good",
+                "1",
+                "--total",
+                "10",
+            ],
             ["burn", "--target", "-1"],
             ["burn", "--target", "99.9", "--window", "0"],
         ]
@@ -215,8 +306,13 @@ class SLOCreditTest(unittest.TestCase):
         self.assertIn("边界:", sc.format_burn(sc.burn_plan(99.9, 30)))
         # 预算与 burn 互相对应：99.9/30d 的慢燃 1x 长窗 72h 消耗 10% 预算
         plan = sc.burn_plan(99.9, 30)
-        self.assertAlmostEqual(plan["alerts"][2]["budget_consumed_pct_if_sustained_for_long_window"] / 100.0,
-                               plan["alerts"][2]["burn_rate"] * plan["alerts"][2]["long_window_hours"] / plan["window_hours"])
+        self.assertAlmostEqual(
+            plan["alerts"][2]["budget_consumed_pct_if_sustained_for_long_window"]
+            / 100.0,
+            plan["alerts"][2]["burn_rate"]
+            * plan["alerts"][2]["long_window_hours"]
+            / plan["window_hours"],
+        )
 
     def test_budget_formula_invariants_and_hours_to_exhaustion(self):
         r = sc.budget(99.9, 20, 99950, 100000)
@@ -229,7 +325,9 @@ class SLOCreditTest(unittest.TestCase):
         self.assertAlmostEqual(r["burn_rate"] * 100.0, r["consumed_pct"], places=9)
         self.assertAlmostEqual(r["sli_pct"] + r["error_ratio"] * 100.0, 100.0, places=9)
         # 窗口 20d=480h；剩余 50 个坏事件，当前平均 50/480 个/小时 -> 还能撑 480h
-        self.assertAlmostEqual(r["hours_to_exhaustion_at_current_rate"], 480.0, places=6)
+        self.assertAlmostEqual(
+            r["hours_to_exhaustion_at_current_rate"], 480.0, places=6
+        )
         # 更宽松目标消耗更少
         strict = sc.budget(99.9, 30, 99800, 100000)
         loose = sc.budget(99.0, 30, 99800, 100000)
@@ -240,17 +338,32 @@ class SLOCreditTest(unittest.TestCase):
     def test_burn_plan_invariants_and_json_determinism(self):
         plan = sc.burn_plan(99.9, 30)
         self.assertAlmostEqual(plan["budget_fraction"] + 99.9 / 100.0, 1.0, places=12)
-        total_consumed = sum(a["budget_consumed_pct_if_sustained_for_long_window"] for a in plan["alerts"])
+        total_consumed = sum(
+            a["budget_consumed_pct_if_sustained_for_long_window"]
+            for a in plan["alerts"]
+        )
         self.assertAlmostEqual(total_consumed, 17.0, places=9)  # 2% + 5% + 10%
         for a in plan["alerts"]:
-            self.assertAlmostEqual(a["error_ratio_threshold"] * 100.0, a["error_ratio_threshold_pct"], places=12)
-            self.assertAlmostEqual(a["budget_consumed_pct_if_sustained_for_long_window"],
-                                   a["burn_rate"] * a["long_window_hours"] / plan["window_hours"] * 100.0, places=9)
+            self.assertAlmostEqual(
+                a["error_ratio_threshold"] * 100.0,
+                a["error_ratio_threshold_pct"],
+                places=12,
+            )
+            self.assertAlmostEqual(
+                a["budget_consumed_pct_if_sustained_for_long_window"],
+                a["burn_rate"] * a["long_window_hours"] / plan["window_hours"] * 100.0,
+                places=9,
+            )
             self.assertLess(a["short_window_hours"], a["long_window_hours"])
-        self.assertEqual(json.dumps(plan, sort_keys=True), json.dumps(sc.burn_plan(99.9, 30), sort_keys=True))
+        self.assertEqual(
+            json.dumps(plan, sort_keys=True),
+            json.dumps(sc.burn_plan(99.9, 30), sort_keys=True),
+        )
         # 目标越严（数字越大），错误率阈值越低
-        self.assertLess(sc.burn_plan(99.99, 30)["alerts"][0]["error_ratio_threshold"],
-                        sc.burn_plan(99.9, 30)["alerts"][0]["error_ratio_threshold"])
+        self.assertLess(
+            sc.burn_plan(99.99, 30)["alerts"][0]["error_ratio_threshold"],
+            sc.burn_plan(99.9, 30)["alerts"][0]["error_ratio_threshold"],
+        )
 
     def test_minutes_unit_report(self):
         r = sc.budget(99.9, 30, 43200, 43210, unit="minutes")

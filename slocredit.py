@@ -7,6 +7,7 @@
 
 纯标准库、不联网、不调用模型、不解析 Prometheus。只做给定输入下的算术，不替代真实监控与事故判断。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,7 +42,9 @@ def _check_target_window(target: float, window: float):
         raise InputError("window 必须为正数（天）")
 
 
-def budget(target: float, window: float, good: float, total: float, unit: str = "events") -> dict:
+def budget(
+    target: float, window: float, good: float, total: float, unit: str = "events"
+) -> dict:
     """给定目标、窗口天数与 good/total，返回错误预算与燃烧率指标。"""
     _check_target_window(target, window)
     for name, val in (("good", good), ("total", total)):
@@ -73,15 +76,30 @@ def budget(target: float, window: float, good: float, total: float, unit: str = 
     else:
         hours_to_exhaustion = remaining_bad / (bad / window_hours)
     return {
-        "tool": "slocredit", "version": __version__, "command": "budget",
-        "inputs": {"target": target, "window_days": window, "good": good, "total": total, "unit": unit},
-        "sli_pct": sli_pct, "error_ratio": error_ratio, "bad": bad,
-        "allowed_bad": allowed_bad, "remaining_bad": remaining_bad,
-        "burn_rate": burn_rate, "consumed_pct": consumed_pct, "remaining_pct": remaining_pct,
-        "exhausted": exhausted, "slo_met": slo_met,
+        "tool": "slocredit",
+        "version": __version__,
+        "command": "budget",
+        "inputs": {
+            "target": target,
+            "window_days": window,
+            "good": good,
+            "total": total,
+            "unit": unit,
+        },
+        "sli_pct": sli_pct,
+        "error_ratio": error_ratio,
+        "bad": bad,
+        "allowed_bad": allowed_bad,
+        "remaining_bad": remaining_bad,
+        "burn_rate": burn_rate,
+        "consumed_pct": consumed_pct,
+        "remaining_pct": remaining_pct,
+        "exhausted": exhausted,
+        "slo_met": slo_met,
         "status": "EXHAUSTED" if exhausted else "HEALTHY",
         "hours_to_exhaustion_at_current_rate": hours_to_exhaustion,
-        "window_hours": window_hours, "assumptions": ASSUMPTIONS,
+        "window_hours": window_hours,
+        "assumptions": ASSUMPTIONS,
     }
 
 
@@ -99,18 +117,30 @@ def burn_plan(target: float, window: float, unit: str = "events") -> dict:
         threshold = rate * budget_fraction
         consumed_pct = rate * long_h / window_hours * 100.0
         exhaust_h = window_hours / rate
-        alerts.append({
-            "name": name, "burn_rate": rate, "long_window_hours": long_h, "short_window_hours": short_h,
-            "error_ratio_threshold": threshold, "error_ratio_threshold_pct": threshold * 100.0,
-            "budget_consumed_pct_if_sustained_for_long_window": consumed_pct,
-            "time_to_exhaust_full_budget_hours": exhaust_h, "severity": severity,
-        })
+        alerts.append(
+            {
+                "name": name,
+                "burn_rate": rate,
+                "long_window_hours": long_h,
+                "short_window_hours": short_h,
+                "error_ratio_threshold": threshold,
+                "error_ratio_threshold_pct": threshold * 100.0,
+                "budget_consumed_pct_if_sustained_for_long_window": consumed_pct,
+                "time_to_exhaust_full_budget_hours": exhaust_h,
+                "severity": severity,
+            }
+        )
     return {
-        "tool": "slocredit", "version": __version__, "command": "burn",
+        "tool": "slocredit",
+        "version": __version__,
+        "command": "burn",
         "inputs": {"target": target, "window_days": window, "unit": unit},
-        "budget_fraction": budget_fraction, "budget_fraction_pct": budget_fraction * 100.0,
-        "window_hours": window_hours, "allowed_bad_time_minutes": allowed_bad_time_minutes,
-        "alerts": alerts, "assumptions": ASSUMPTIONS,
+        "budget_fraction": budget_fraction,
+        "budget_fraction_pct": budget_fraction * 100.0,
+        "window_hours": window_hours,
+        "allowed_bad_time_minutes": allowed_bad_time_minutes,
+        "alerts": alerts,
+        "assumptions": ASSUMPTIONS,
     }
 
 
@@ -134,8 +164,12 @@ def format_budget(r: dict) -> str:
     elif h == 0.0:
         lines.append("预算已耗尽（或超过）；当前速率下预计耗尽时间为 0 小时。")
     else:
-        lines.append(f"按当前平均速率（假设恒定）预计还可撑 {h:.2f} 小时（约 {h / 24.0:.2f} 天）耗尽全部预算。")
-    lines.append("边界: 只算给定事件数；不评估 SLI 口径、流量波动、延迟长尾或告警噪声。")
+        lines.append(
+            f"按当前平均速率（假设恒定）预计还可撑 {h:.2f} 小时（约 {h / 24.0:.2f} 天）耗尽全部预算。"
+        )
+    lines.append(
+        "边界: 只算给定事件数；不评估 SLI 口径、流量波动、延迟长尾或告警噪声。"
+    )
     return "\n".join(lines)
 
 
@@ -148,30 +182,58 @@ def format_burn(r: dict) -> str:
         "档位            burn   长窗 / 短窗        错误率阈值    长窗耗尽预算    耗尽全部预算    级别",
     ]
     for a in r["alerts"]:
-        lh = f"{a['long_window_hours']:g}h" if a['long_window_hours'] >= 1 else f"{a['long_window_hours'] * 60:g}m"
-        sh = f"{a['short_window_hours']:g}h" if a['short_window_hours'] >= 1 else f"{a['short_window_hours'] * 60:g}m"
+        lh = (
+            f"{a['long_window_hours']:g}h"
+            if a["long_window_hours"] >= 1
+            else f"{a['long_window_hours'] * 60:g}m"
+        )
+        sh = (
+            f"{a['short_window_hours']:g}h"
+            if a["short_window_hours"] >= 1
+            else f"{a['short_window_hours'] * 60:g}m"
+        )
         eh = f"{a['time_to_exhaust_full_budget_hours']:.1f}h"
         lines.append(
             f"{a['name']:<14} {a['burn_rate']:>5.1f}x  {lh:>5} / {sh:<5}  {a['error_ratio_threshold_pct']:>9.4f}%  "
             f"{a['budget_consumed_pct_if_sustained_for_long_window']:>11.2f}%  {eh:>12}  {a['severity']}"
         )
-    lines += ["", "边界: 规划启发式，不是 Prometheus/Alertmanager 配置，也不保证与任何厂商模板一致；请按真实流量与噪声调参并演练。"]
+    lines += [
+        "",
+        "边界: 规划启发式，不是 Prometheus/Alertmanager 配置，也不保证与任何厂商模板一致；请按真实流量与噪声调参并演练。",
+    ]
     return "\n".join(lines)
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="slocredit", description="离线 SLO 错误预算与多窗口燃烧率告警规划算术（确定性、标准库）。")
+    p = argparse.ArgumentParser(
+        prog="slocredit",
+        description="离线 SLO 错误预算与多窗口燃烧率告警规划算术（确定性、标准库）。",
+    )
     p.add_argument("--version", action="version", version=f"slocredit {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
-    b = sub.add_parser("budget", help="按 good/total 事件与 SLO 目标计算错误预算消耗/剩余/burn rate")
-    b.add_argument("--target", type=float, required=True, help="SLO 目标百分数，如 99.9")
+    b = sub.add_parser(
+        "budget", help="按 good/total 事件与 SLO 目标计算错误预算消耗/剩余/burn rate"
+    )
+    b.add_argument(
+        "--target", type=float, required=True, help="SLO 目标百分数，如 99.9"
+    )
     b.add_argument("--window", type=float, default=30.0, help="统计窗口天数（默认 30）")
-    b.add_argument("--good", type=float, required=True, help="窗口内 good 事件数（或好分钟数）")
-    b.add_argument("--total", type=float, required=True, help="窗口内 total 事件数（或总分钟数）")
-    b.add_argument("--unit", default="events", help="显示单位（默认 events；可为 requests、minutes 等，仅展示）")
+    b.add_argument(
+        "--good", type=float, required=True, help="窗口内 good 事件数（或好分钟数）"
+    )
+    b.add_argument(
+        "--total", type=float, required=True, help="窗口内 total 事件数（或总分钟数）"
+    )
+    b.add_argument(
+        "--unit",
+        default="events",
+        help="显示单位（默认 events；可为 requests、minutes 等，仅展示）",
+    )
     b.add_argument("--json", action="store_true")
     a = sub.add_parser("burn", help="生成多窗口多燃烧率告警的阈值与耗尽时间规划")
-    a.add_argument("--target", type=float, required=True, help="SLO 目标百分数，如 99.9")
+    a.add_argument(
+        "--target", type=float, required=True, help="SLO 目标百分数，如 99.9"
+    )
     a.add_argument("--window", type=float, default=30.0, help="预算窗口天数（默认 30）")
     a.add_argument("--unit", default="events", help="显示单位（默认 events）")
     a.add_argument("--json", action="store_true")
@@ -188,10 +250,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "budget":
             res = budget(args.target, args.window, args.good, args.total, args.unit)
-            print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else format_budget(res))
+            print(
+                json.dumps(res, ensure_ascii=False, indent=2)
+                if args.json
+                else format_budget(res)
+            )
         else:
             res = burn_plan(args.target, args.window, args.unit)
-            print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else format_burn(res))
+            print(
+                json.dumps(res, ensure_ascii=False, indent=2)
+                if args.json
+                else format_burn(res)
+            )
     except InputError as e:
         print(f"slocredit: 输入错误: {e}", file=sys.stderr)
         return 2
